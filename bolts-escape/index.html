@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Bolt's Escape</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="pills">
+      <div id="hearts"></div>
+      <div><span class="gear-icon">⚙</span> <span id="gearCount">0</span> / <span id="gearTotal">0</span></div>
+      <div id="chipPill">💾 <span id="chipCount">0</span> / <span id="chipTotal">0</span></div>
+    </div>
+    <div class="pills">
+      <div id="cheatBadge" class="hidden">🛠 ADMIN</div>
+      <button id="camBtn" title="Change camera (C)">🎥 Normal</button>
+      <div id="timer">0:00</div>
+    </div>
+  </div>
+  <div id="levelName"><h2></h2><p></p></div>
+  <div id="toast"></div>
+  <div id="hint"></div>
+
+  <div id="touch">
+    <div id="joy"><div id="knob"></div></div>
+    <button id="jumpBtn">JUMP</button>
+    <button id="dashBtn" class="moveBtn">DASH</button>
+    <button id="actBtn" class="moveBtn">⬇</button>
+  </div>
+
+  <div id="title" class="overlay">
+    <h1>Bolt's <span>Escape</span></h1>
+    <p class="tag">A little robot. A big temple. One way out.</p>
+    <button id="startBtn">Play</button>
+    <div id="levelButtons"></div>
+    <button id="recordsBtn" class="small">🏆 Records</button>
+    <p class="keys">Move: WASD / arrows · Jump: Space (press again in the air to double jump) · Camera: Q / E, drag or two-finger swipe · Pinch: zoom · Change view: C · Mute: M<br>Moves you've learned: Shift = dash · Ctrl or X = slide (ground) / ground pound (air) · Space on a wall = wall jump</p>
+  </div>
+
+  <div id="complete" class="overlay hidden">
+    <h2 class="big" id="completeTitle">Level complete!</h2>
+    <p id="completeStats"></p>
+    <p class="tag" id="completeText"></p>
+    <button id="nextBtn">Next level ▶</button>
+    <div class="row">
+      <button id="againBtn" class="small">Play again</button>
+      <button id="menuBtn" class="small">Menu</button>
+    </div>
+  </div>
+
+  <div id="memory" class="overlay hidden">
+    <div class="card">
+      <div id="memoryNum"></div>
+      <h2 id="memoryTitle"></h2>
+      <p id="memoryText"></p>
+      <button id="memoryBtn">Continue</button>
+    </div>
+  </div>
+
+  <div id="records" class="overlay hidden">
+    <div class="card">
+      <h2 class="big">🏆 Records</h2>
+      <p class="tag">Your best on this device. Runs with admin cheats don't count.</p>
+      <table>
+        <thead><tr><th>Level</th><th>⏱ Best time</th><th>⚙ Gears</th><th>💾 Memories</th></tr></thead>
+        <tbody id="recordsBody"></tbody>
+      </table>
+      <button id="recordsClose" class="small">Back</button>
+    </div>
+  </div>
+
+  <div id="admin" class="overlay hidden">
+    <div class="card">
+      <h2 class="big">🛠 Admin Panel</h2>
+      <p class="tag">Secret controls. The game is paused.</p>
+      <h3>Go to level</h3>
+      <div id="adminLevels" class="row wrap"></div>
+      <h3>Cheats</h3>
+      <div class="row wrap">
+        <button id="godBtn" class="small toggle">❤️ Never lose hearts: OFF</button>
+        <button id="flyBtn" class="small toggle">🚀 Fly (endless jumps): OFF</button>
+      </div>
+      <h3>Save</h3>
+      <div class="row wrap">
+        <button id="unlockBtn" class="small">🔓 Unlock all levels</button>
+        <button id="learnBtn" class="small">⚡ Learn all moves</button>
+        <button id="resetSaveBtn" class="small danger">🗑 Reset my save</button>
+      </div>
+      <button id="adminClose">Close</button>
+    </div>
+  </div>
+
+  <div id="loadError" class="overlay hidden">
+    <h2 class="big">Couldn't load the game</h2>
+    <p class="tag">Bolt's Escape needs the internet the first time it loads. Check your connection and refresh.</p>
+  </div>
+
+  <script>
+    // If the 3D engine can't download, show a friendly message instead of a blank screen
+    setTimeout(() => { if (!window.__boltStarted) document.getElementById('loadError').classList.remove('hidden'); }, 8000);
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
