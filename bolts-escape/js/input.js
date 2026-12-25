@@ -6,6 +6,7 @@ export class Input {
     this.jumpHeld = false;
     this.dashQueued = false;    // Shift
     this.actionQueued = false;  // Ctrl or X: slide on the ground, ground pound in the air
+    this.actionHeld = false;    // held down (Charge Jump)
     this.camDelta = 0;    // left/right camera turn from mouse, trackpad or finger
     this.pitchDelta = 0;  // up/down camera tilt
     this.zoomDelta = 0;   // pinch to zoom
@@ -18,14 +19,18 @@ export class Input {
       this.down.add(e.code);
       if (e.code === 'Space') { this.jumpQueued = true; this.jumpHeld = true; }
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.dashQueued = true;
-      if (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') { e.preventDefault(); this.actionQueued = true; }
+      if (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') { e.preventDefault(); this.actionQueued = true; this.actionHeld = true; }
       if (this.onKey) this.onKey(e.code);
     });
     addEventListener('keyup', (e) => {
       this.down.delete(e.code);
       if (e.code === 'Space') this.jumpHeld = false;
+      if (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') this.actionHeld = false;
     });
-    addEventListener('blur', () => { this.down.clear(); this.jumpHeld = false; });
+    addEventListener('blur', () => {
+      this.down.clear(); this.jumpHeld = false; this.actionHeld = false;
+      this.jumpQueued = this.dashQueued = this.actionQueued = false;   // no surprise jump when you come back
+    });
 
     // Drag (mouse or finger) on the game to turn and tilt the camera
     let dragId = null, lastX = 0, lastY = 0;
@@ -64,29 +69,37 @@ export class Input {
     if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('is-touch');
     addEventListener('touchstart', () => document.body.classList.add('is-touch'), { once: true, passive: true });
 
+    const zone = document.getElementById('joyZone');
     const joy = document.getElementById('joy');
     const knob = document.getElementById('knob');
     const jump = document.getElementById('jumpBtn');
-    const R = 50;
+    const R = 55;
     let joyId = null;
+    let cx = 0, cy = 0; // where the joystick's middle is (where your thumb first landed)
 
     const setStick = (t) => {
-      const r = joy.getBoundingClientRect();
-      let dx = t.clientX - (r.left + r.width / 2);
-      let dy = t.clientY - (r.top + r.height / 2);
+      let dx = t.clientX - cx;
+      let dy = t.clientY - cy;
       const len = Math.hypot(dx, dy);
       if (len > R) { dx *= R / len; dy *= R / len; }
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
       this.stick.x = dx / R;
       this.stick.y = -dy / R;
     };
-    joy.addEventListener('touchstart', (e) => {
+    // Touch anywhere on the left side: the joystick appears right under your thumb
+    zone.addEventListener('touchstart', (e) => {
       e.preventDefault();
+      if (joyId !== null) return;
       const t = e.changedTouches[0];
       joyId = t.identifier;
+      cx = t.clientX;
+      cy = t.clientY;
+      joy.style.left = `${cx}px`;
+      joy.style.top = `${cy}px`;
+      joy.classList.add('active');
       setStick(t);
     }, { passive: false });
-    joy.addEventListener('touchmove', (e) => {
+    zone.addEventListener('touchmove', (e) => {
       e.preventDefault();
       for (const t of e.changedTouches) if (t.identifier === joyId) setStick(t);
     }, { passive: false });
@@ -96,14 +109,20 @@ export class Input {
           joyId = null;
           this.stick.x = this.stick.y = 0;
           knob.style.transform = '';
+          joy.classList.remove('active');
+          joy.style.left = joy.style.top = '';   // back to its resting spot
         }
       }
     };
-    joy.addEventListener('touchend', endJoy);
-    joy.addEventListener('touchcancel', endJoy);
+    zone.addEventListener('touchend', endJoy);
+    zone.addEventListener('touchcancel', endJoy);
+
+    // A tiny buzz when you tap a button (only on phones that can vibrate)
+    const buzz = () => { try { navigator.vibrate?.(12); } catch { /* not supported */ } };
 
     jump.addEventListener('touchstart', (e) => {
       e.preventDefault();
+      buzz();
       this.jumpQueued = true;
       this.jumpHeld = true;
     }, { passive: false });
@@ -112,9 +131,11 @@ export class Input {
     jump.addEventListener('touchcancel', endJump);
 
     // Buttons for the new moves (they only show once Bolt has learned the move)
-    const tap = (id, fn) => document.getElementById(id).addEventListener('touchstart', (e) => { e.preventDefault(); fn(); }, { passive: false });
+    const tap = (id, fn) => document.getElementById(id).addEventListener('touchstart', (e) => { e.preventDefault(); buzz(); fn(); }, { passive: false });
     tap('dashBtn', () => { this.dashQueued = true; });
-    tap('actBtn', () => { this.actionQueued = true; });
+    tap('actBtn', () => { this.actionQueued = true; this.actionHeld = true; });
+    const act = document.getElementById('actBtn');
+    for (const ev of ['touchend', 'touchcancel']) act.addEventListener(ev, () => { this.actionHeld = false; });
   }
 
   move() {

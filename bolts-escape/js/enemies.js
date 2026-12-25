@@ -3,6 +3,8 @@ import * as THREE from 'three';
 
 const M = {
   shell: new THREE.MeshStandardMaterial({ color: 0x2e6f73, metalness: 0.6, roughness: 0.35 }),
+  stoneShell: new THREE.MeshStandardMaterial({ color: 0x9a8f7c, roughness: 0.95, flatShading: true }),
+  rune: new THREE.MeshStandardMaterial({ color: 0x7ff6ff, emissive: 0x29d6ff, emissiveIntensity: 1.6 }),
   gold: new THREE.MeshStandardMaterial({ color: 0xffc93c, metalness: 0.7, roughness: 0.3 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x1c2333, roughness: 0.4, metalness: 0.3 }),
   eye: new THREE.MeshStandardMaterial({ color: 0xff6b5b, emissive: 0xff2a1a, emissiveIntensity: 2 }),
@@ -35,9 +37,12 @@ function castShadows(obj) {
 // ---------------------------------------------------------------------------
 // Beetle Bot: walks back and forth between two points.
 // Land on its back to knock it out. Touching it from the side hurts.
+// Stone Beetle (stone = true): a heavy armored one. Jumping on it just bonks you off —
+// only a ground pound can knock it out.
 // ---------------------------------------------------------------------------
 export class Beetle {
-  constructor(root, a, b, speed = 1.8) {
+  constructor(root, a, b, speed = 1.8, stone = false) {
+    this.stone = stone;
     this.a = a.clone();
     this.b = b.clone();
     this.speed = speed;
@@ -48,10 +53,10 @@ export class Beetle {
     this.body = new THREE.Group();
     this.mesh.add(this.body);
 
-    const shell = new THREE.Mesh(G.shell, M.shell);
+    const shell = new THREE.Mesh(G.shell, stone ? M.stoneShell : M.shell);
     shell.scale.set(1, 0.85, 1.2);
     shell.position.y = 0.12;
-    const dot = new THREE.Mesh(G.dot, M.gold);
+    const dot = new THREE.Mesh(G.dot, stone ? M.rune : M.gold);
     dot.position.set(0, 0.5, -0.05);
     const head = new THREE.Mesh(G.head, M.dark);
     head.position.set(0, 0.22, 0.55);
@@ -71,6 +76,7 @@ export class Beetle {
         this.legs.push(leg);
       }
     }
+    if (stone) this.mesh.scale.setScalar(1.25);
     castShadows(this.mesh);
     root.add(this.mesh);
     this.reset();
@@ -120,12 +126,14 @@ export class Beetle {
     if (!this.alive) return null;
     const dist = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
     const dy = player.pos.y - this.pos.y;
-    if (dist < 0.9 && dy > 0.2 && dy < 1.0 && player.vel.y <= 0) {
+    const r = this.stone ? 1.1 : 0.9;
+    if (dist < r && dy > 0.2 && dy < 1.2 && player.vel.y <= 0) {
+      if (this.stone && player.pound !== 'fall') return 'bonk'; // too hard to squash by jumping
       this.alive = false;
       this.dead = 0.5;
       return 'stomp';
     }
-    if (dist < 0.75 && dy > -0.9 && dy <= 0.2) return 'hurt';
+    if (dist < (this.stone ? 0.95 : 0.75) && dy > -0.9 && dy <= 0.2) return 'hurt';
     return null;
   }
 }

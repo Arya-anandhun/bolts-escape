@@ -4,7 +4,7 @@
     {
       "name": "bolts-escape",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "5173", "--directory", "bolts-escape"],
+      "runtimeArgs": ["/Users/arya/git/nova/bolts-escape/serve.py"],
       "port": 5173
     }
   ]

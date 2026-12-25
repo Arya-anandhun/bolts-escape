@@ -9,11 +9,12 @@ export function buildTraining(root) {
     subtitle: 'The Waking Clearing',
     spawn: new THREE.Vector3(0, 0, 2.5),
     killY: -7,
+    parTime: 60,
     introToast: 'Bzzt… where am I?',
     completeTitle: 'Training complete!',
     completeText: "Bolt's legs work. Now the real escape begins: the Jungle Floor!",
   });
-  const { island, tree, gear, checkpoint, exitArch, backdropTrees, clouds } = kit;
+  const { island, tree, gear, checkpoint, exitArch, backdropTrees, clouds, shopkeeper } = kit;
   const rand = seeded(7);
 
   // ---------- Floating islands ----------
@@ -30,6 +31,7 @@ export function buildTraining(root) {
   island(2, 6.4, -50, 2.2, 2.2);
   island(0, 6.4, -57, 7, 7, { h: 2 });  // exit
 
+  shopkeeper(4.2, 0, -2, -Math.PI / 2);   // Gizmo's shop, on the right of the start
   tree(-3.8, 0, 3.6, 1.2);
   tree(3.9, 0, 3.2, 1.0);
   tree(-4, 0, -3.5, 0.9);
