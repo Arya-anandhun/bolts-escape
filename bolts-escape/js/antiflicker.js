@@ -5,7 +5,7 @@
 // (Bolt walks on the level's invisible "solids", not on these pictures, so the gameplay doesn't change.)
 import * as THREE from 'three';
 
-const NUDGE = 0.006;   // 6 mm
+const NUDGE = 0.01;   // 1 cm (still too small to see, but enough to stay steady far from the camera)
 
 export function fixFlicker(root) {
   // a few passes: where 3 or more surfaces stack up, each pass pulls them a little further apart

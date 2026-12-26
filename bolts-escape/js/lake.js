@@ -283,14 +283,19 @@ export class Tide {
 // Whirlpool: a big swirl in the water. While Bolt is in the air above it, it drags him in toward
 // the middle (and a little round and round). Falling in the middle = splash.
 // ---------------------------------------------------------------------------
+let whirlCount = 0;   // each whirlpool sits a hair higher than the last, so two overlapping pools never flicker
 export class Whirlpool {
   constructor(root, x, y, z, { r = 8, pull = 3.2, swirl = 1.6 } = {}) {
     Object.assign(this, { x, y, z, r, pull, swirl });
+    const lift = (whirlCount++ % 4) * 0.015;
     this.pos = V(x, y, z);
     this.sound = null;
     this.group = new THREE.Group();
-    this.group.position.set(x, y + 0.02, z);
+    this.group.position.set(x, y + 0.02 + lift, z);
     const hole = new THREE.Mesh(new THREE.CircleGeometry(r * 0.22, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x041820 }));
+    hole.position.y = 0.006;   // just above the outer ring's height
+    hole.renderOrder = 1;
+    Object.assign(hole.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.group.add(hole);
     this.rings = [];
     for (let i = 0; i < 6; i++) {
@@ -298,6 +303,8 @@ export class Whirlpool {
       const ring = new THREE.Mesh(new THREE.RingGeometry(rad, rad + 0.12 + i * 0.03, 40, 1, 0, Math.PI * 1.3).rotateX(-Math.PI / 2), M.foam.clone());
       ring.material.opacity = 0.55 - i * 0.06;
       ring.position.y = -0.25 + i * 0.05;   // dips down toward the middle
+      ring.renderOrder = 2 + i;               // always drawn in the same order (no popping)
+      Object.assign(ring.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });   // always wins against the water it lies on
       this.group.add(ring);
       this.rings.push(ring);
     }

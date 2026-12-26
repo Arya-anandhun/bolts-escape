@@ -108,7 +108,7 @@ export function buildLake(root) {
   const glowMat = new THREE.MeshBasicMaterial({ color: 0x4ff0d0, transparent: true, opacity: 0.35, depthWrite: false });
   for (let i = 0; i < 70; i++) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(0.2 + rand() * 0.5, 10).rotateX(-Math.PI / 2), glowMat);
-    m.position.set((rand() - 0.5) * 40, WATER - 0.05, 4 - rand() * 250);
+    m.position.set((rand() - 0.5) * 40, WATER - 0.05 - i * 0.003, 4 - rand() * 250);   // each at its own depth: no flicker where two overlap
     root.add(m);
   }
 
