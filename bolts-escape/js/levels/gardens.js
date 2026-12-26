@@ -394,8 +394,8 @@ export function buildGardens(root) {
   // H5  Bee walk (NEW)
   // ======================================================================
   island(0, 10.5, -264, 5, 24, { h: 2 });                 // z -252 … -276
-  tree(-3.6, 10.5, -258, 0.9);
-  tree(3.8, 10.5, -270, 0.8);
+  tree(-1.9, 10.5, -258, 0.9);   // (on the island: it is only 5 wide)
+  tree(1.9, 10.5, -270, 0.8);
   const h5 = island(0, 10.5, -280, 2.5, 2.5, { h: 1 });
   mover(h5, (t) => V(Math.sin(t * 1.2) * 2.5, 0, 0));
   island(0, 10.5, -288, 6, 8, { h: 2 });                  // z -284 … -292; checkpoint

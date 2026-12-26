@@ -94,6 +94,7 @@ export function buildCaves(root) {
   const crystalMat = crystalCols.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.5, roughness: 0.15, metalness: 0.1 }));
   const markerMat = crystalCols.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 2.2, roughness: 0.15, fog: false }));
   const crystalGeo = new THREE.OctahedronGeometry(0.5, 0);
+  const settleList = [];   // crystal clusters that get set down onto rock once the cave is built (see the end)
   function crystals(x, y, z, n = 5, size = 1, c = 0, { light = false, marker = false } = {}) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
@@ -111,9 +112,11 @@ export function buildCaves(root) {
       const l = new THREE.PointLight(crystalCols[c], 7, 9, 1.6);
       l.position.set(x, y + 1, z);
       root.add(l);
+      g.userData.light = l;
       const ph = rand() * 10;
-      world.animated.push((dt, t) => { l.intensity = 6 + Math.sin(t * 1.7 + ph) * 1.2; });
+      world.animated.push((dt, t) => { l.intensity = g.visible ? 6 + Math.sin(t * 1.7 + ph) * 1.2 : 0; });
     }
+    if (!marker) settleList.push(g);   // (markers get moved onto their pillars by hand)
     return g;
   }
   // tall rock walls and a rocky ceiling along a stretch of cave
@@ -436,7 +439,8 @@ export function buildCaves(root) {
   }
   const g3m = ledge(1.5, 10.8, -201, 2, 2);
   mover(g3m, (t) => V(Math.sin(t * 1.1) * 1.8, 0, 0));
-  crystals(-2.1, 10.8, -201.6, 2, 0.5, 0, { marker: true });
+  // its marker crystal rides along on the sliding ledge (it used to stay behind, floating in the dark)
+  g3m.group.add(crystals(0, 0, 0, 2, 0.5, 0, { marker: true }).translateX(0.6).translateZ(-0.6));
   ledge(0, 9.6, -207.5, 3, 3);                           // z -206 … -209
   ledge(0, 9.2, -215, 2.4, 12);                          // a narrow crystal bridge, z -209 … -221
   for (const z of [-211, -214.5, -218]) crystals(-1.3, 9.2, z, 2, 0.5, 1, { marker: true });
@@ -657,6 +661,33 @@ export function buildCaves(root) {
     const s = rand() < 0.5 ? -1 : 1;
     const z = 4 - rand() * 355;
     crystals(s * (6.5 + rand() * 4), -2 + rand() * 10 + (z < -118 ? 6 : 0), z, 3 + Math.floor(rand() * 3), 0.8 + rand() * 0.9, i % 3);
+  }
+  // Some crystals ended up hanging in mid-air (random spots, or a ledge that moved when the cave got bigger).
+  // Now that the whole cave is built, each one settles: onto the rock below it, or else onto the cave wall
+  // beside it (pointing out of the wall). If there's nothing near at all, it's left out.
+  root.updateMatrixWorld(true);
+  const wallCrystals = settleList.map((g) => ({ g, s: g.position.x < 0 ? -1 : 1 }));
+  const crystalSet = new Set(wallCrystals.flatMap(({ g }) => g.children));
+  const surfaces = [];
+  // (not gears, chips, enemies or moving platforms: a crystal must sit on real, still rock)
+  const notGround = new Set();
+  const skipAll = (o) => o?.traverse?.((c) => notGround.add(c));
+  for (const g of world.gears) skipAll(g.mesh);
+  for (const c of world.chips ?? []) skipAll(c.mesh);
+  for (const u of world.upgrades ?? []) skipAll(u.mesh);
+  for (const e of world.enemies ?? []) { skipAll(e.mesh); skipAll(e.group); }
+  for (const m of world.movers ?? []) skipAll(m.solid.group);
+  root.traverse((o) => { if (o.isMesh && o !== river && !crystalSet.has(o) && !notGround.has(o) && !(o.material?.transparent)) surfaces.push(o); });
+  const ray = new THREE.Raycaster();
+  const firstHit = (from, dir, far) => { ray.set(from, dir); ray.far = far; return ray.intersectObjects(surfaces, false)[0]; };
+  for (const { g, s } of wallCrystals) {
+    const p = g.position, was = p.clone();
+    const down = firstHit(new THREE.Vector3(p.x, p.y + 1, p.z), new THREE.Vector3(0, -1, 0), 4);
+    const side = !down && firstHit(new THREE.Vector3(p.x - s * 1.5, p.y + 0.3, p.z), new THREE.Vector3(s, 0, 0), 6);
+    if (down) p.y = down.point.y - 0.05;
+    else if (side) { p.x = side.point.x + s * 0.25; p.y += 0.3; g.rotation.z = s * 1.2; }
+    else { g.visible = false; continue; }
+    g.userData.light?.position.add(p.clone().sub(was));
   }
 
   return world;

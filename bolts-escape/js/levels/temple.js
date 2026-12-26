@@ -227,6 +227,7 @@ export function buildTemple(root) {
   wall(3, -33.5, 14.5, -34, -12, 12);
   wall(-14.5, -79.5, -3, -80, -12, 12);
   wall(3, -79.5, 14.5, -80, -12, 12);
+  wall(-3, -79.5, 3, -80, 7, 12);   // stone above the doorway, so the Guardian's face is carved into a real wall
   const pit = new THREE.Mesh(new THREE.PlaneGeometry(30, 50), mats.darkStone);
   pit.rotation.x = -Math.PI / 2;
   pit.position.set(0, -12, -57);

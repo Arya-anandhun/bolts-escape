@@ -141,7 +141,7 @@ export function buildJungle(root) {
     pil.noGrow = true;
   }
   island(15.6, 7.6, -224, 3, 3, { style: 'stone', h: 8.6 }).noGrow = true;
-  sign(4.3, 1, -240.2, 'CHALLENGE! Tiny pillars to the top: 10 gears up there!', -0.6);
+  sign(3.6, 1, -240.2, 'CHALLENGE! Tiny pillars to the top: 10 gears up there!', -0.6);
   // K3  Old stone steps back up, then a last log run
   island(0, 2, -245, 6, 4, { style: 'stone', h: 3 });
   island(0, 3, -249, 6, 4, { style: 'stone', h: 4 });

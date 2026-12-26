@@ -123,35 +123,44 @@ export function buildLake(root) {
   }
   // an old carved column, maybe broken
   function column(x, y, z, h = 5, r = 0.5, broken = false) {
+    // the column and its two caps lean together (a broken one tilts a little)
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.z = broken ? 0.12 : 0;
     const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r, h, 10), ruinStone);
-    c.position.set(x, y + h / 2, z);
-    c.rotation.z = broken ? 0.12 : 0;
+    c.position.y = h / 2;
     c.castShadow = true;
-    root.add(c);
+    g.add(c);
     for (const k of [0, 1]) {
       const cap = new THREE.Mesh(new THREE.BoxGeometry(r * 2.4, 0.3, r * 2.4), ruinStone);
-      cap.position.set(x, y + (k ? h - 0.15 : 0.15), z);
-      root.add(cap);
+      cap.position.y = k ? h - 0.15 : 0.15;
+      g.add(cap);
     }
+    root.add(g);
   }
   // glowing crystals on the cave walls and ruins
   const crystalCols = [0x6ff3e0, 0x8ab0ff, 0xc08aff];
   const crystalMat = crystalCols.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.6, roughness: 0.15 }));
   const crystalGeo = new THREE.OctahedronGeometry(0.5, 0);
   function crystals(x, y, z, n = 4, size = 1, c = 0, light = false) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
     for (let i = 0; i < n; i++) {
       const m = new THREE.Mesh(crystalGeo, crystalMat[(c + i) % 3]);
       const a = rand() * Math.PI * 2, r = i === 0 ? 0 : 0.2 + rand() * 0.3 * size;
       m.scale.set(0.25 * size, (0.6 + rand() * 0.9) * size, 0.25 * size);
-      m.position.set(x + Math.cos(a) * r, y + m.scale.y * 0.35, z + Math.sin(a) * r);
+      m.position.set(Math.cos(a) * r, m.scale.y * 0.35, Math.sin(a) * r);
       m.rotation.set((rand() - 0.5) * 0.7, rand() * 3, (rand() - 0.5) * 0.7);
-      root.add(m);
+      g.add(m);
     }
+    root.add(g);
+    let l = null;
     if (light) {
-      const l = new THREE.PointLight(crystalCols[c], 6, 10, 1.6);
+      l = new THREE.PointLight(crystalCols[c], 6, 10, 1.6);
       l.position.set(x, y + 1, z);
       root.add(l);
     }
+    return { g, l };
   }
 
   // ---------- Captain Moss, the turtle ferryman ----------
@@ -514,9 +523,36 @@ export function buildLake(root) {
   }
   list.push([0, 4, 10, 6], [-6, 5, 9, 5], [6, 5, 9, 5], [0, 6, -328, 7], [-7, 8, -327, 6], [7, 8, -327, 6]);
   rocks(root, caveRock, list);
+  const wallCrystals = [];
   for (let i = 0; i < 55; i++) {
     const s = rand() < 0.5 ? -1 : 1;
-    crystals(s * (13 + rand() * 4), -1 + rand() * 9, 4 - rand() * 325, 3 + Math.floor(rand() * 3), 0.8 + rand() * 1, i % 3, i % 5 === 0);
+    wallCrystals.push({ s, ...crystals(s * (13 + rand() * 4), -1 + rand() * 9, 4 - rand() * 325, 3 + Math.floor(rand() * 3), 0.8 + rand() * 1, i % 3, i % 5 === 0) });
+  }
+  // Those were dropped at random spots, so some hung in mid-air. Now each one settles onto the rock below it,
+  // or else onto the cave wall beside it (pointing out of the wall). Nothing near at all: it's left out.
+  root.updateMatrixWorld(true);
+  const crystalSet = new Set(wallCrystals.flatMap(({ g }) => g.children));
+  const surfaces = [];
+  // (not gears, chips, enemies or moving platforms: a crystal must sit on real, still rock)
+  const notGround = new Set();
+  const skipAll = (o) => o?.traverse?.((c) => notGround.add(c));
+  for (const g of world.gears) skipAll(g.mesh);
+  for (const c of world.chips ?? []) skipAll(c.mesh);
+  for (const u of world.upgrades ?? []) skipAll(u.mesh);
+  for (const e of world.enemies ?? []) { skipAll(e.mesh); skipAll(e.group); }
+  for (const e of enemies) { skipAll(e.mesh); skipAll(e.group); }
+  for (const m of world.movers ?? []) skipAll(m.solid.group);
+  root.traverse((o) => { if (o.isMesh && o !== lake && !crystalSet.has(o) && !notGround.has(o) && !(o.material?.transparent)) surfaces.push(o); });
+  const ray = new THREE.Raycaster();
+  const firstHit = (from, dir, far) => { ray.set(from, dir); ray.far = far; return ray.intersectObjects(surfaces, false)[0]; };
+  for (const { g, l, s } of wallCrystals) {
+    const p = g.position, was = p.clone();
+    const down = firstHit(new THREE.Vector3(p.x, p.y + 1, p.z), new THREE.Vector3(0, -1, 0), 4);
+    const side = !down && firstHit(new THREE.Vector3(p.x - s * 1.5, p.y + 0.3, p.z), new THREE.Vector3(s, 0, 0), 6);
+    if (down) p.y = down.point.y - 0.05;
+    else if (side) { p.x = side.point.x + s * 0.25; p.y += 0.3; g.rotation.z = s * 1.2; }
+    else { g.visible = false; if (l) l.intensity = 0; continue; }
+    if (l) l.position.add(p.clone().sub(was));
   }
 
   return world;

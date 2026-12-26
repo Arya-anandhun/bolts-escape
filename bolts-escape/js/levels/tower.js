@@ -247,8 +247,9 @@ export function buildTower(root) {
   island(0, 7.2, -76.5, 3, 3, { style: 'temple', h: 1.2 });
   // the broken tower wall on the left: the wind blows in through its gaps and pushes Bolt to the right
   for (const [z, h] of [[-63, 6], [-67, 4.5], [-71, 7], [-75, 5]]) {
-    const w = new THREE.Mesh(new THREE.BoxGeometry(1, h, 2.2), mats.templeWall);
-    w.position.set(-4.5, 3 + h / 2, z);
+    // the wall reaches all the way down like the rest of the tower (it used to start in mid-air at y 3)
+    const w = new THREE.Mesh(new THREE.BoxGeometry(1, h + 49, 2.2), mats.templeWall);
+    w.position.set(-4.5, 3 + h - (h + 49) / 2, z);
     w.castShadow = true;
     root.add(w);
   }
@@ -303,8 +304,8 @@ export function buildTower(root) {
   pillarBelow(0, 15.6, -147, 3.8, 4);
   pillarBelow(0, 15.6, -163, 3.8, 4);
   for (const [z, h] of [[-144, 5], [-150, 7], [-158, 4.5], [-165, 6]]) {   // broken wall on the right where the wind comes in
-    const w = new THREE.Mesh(new THREE.BoxGeometry(1, h, 2.2), mats.templeWall);
-    w.position.set(5, 16.2 + h / 2, z);
+    const w = new THREE.Mesh(new THREE.BoxGeometry(1, h + 62.2, 2.2), mats.templeWall);   // down to the tower's base too
+    w.position.set(5, 16.2 + h - (h + 62.2) / 2, z);
     w.castShadow = true;
     root.add(w);
   }
