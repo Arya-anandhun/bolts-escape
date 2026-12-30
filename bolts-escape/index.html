@@ -56,6 +56,7 @@
     <p class="tag">A little robot. A big temple. One way out.</p>
     <button id="startBtn">Play</button>
     <div id="levelButtons"></div>
+    <button id="trialBtn" class="small">⏱ Time Trial</button>
     <div class="row">
       <button id="shopBtn" class="small">🛒 Shop</button>
       <button id="recordsBtn" class="small">🏆 Records</button>
@@ -148,6 +149,21 @@
       <button id="recordsClose" class="small">Back</button>
     </div>
   </div>
+
+  <div id="trialPick" class="overlay hidden">
+    <div class="card">
+      <h2 class="big">⏱ Time Trial</h2>
+      <p class="tag">Race to the exit as fast as you can! No gears, no memories, just speed. A see-through ghost Bolt races your best run.</p>
+      <table>
+        <thead><tr><th>Level</th><th>⏱ Your best</th><th>Medal</th><th>🥇 / 🥈 / 🥉</th><th></th></tr></thead>
+        <tbody id="trialBody"></tbody>
+      </table>
+      <p class="tag" id="trialNone"></p>
+      <button id="trialClose" class="small">Back</button>
+    </div>
+  </div>
+  <div id="countdown" class="hidden"></div>
+  <div id="trialClock" class="hidden"></div>
 
   <div id="admin" class="overlay hidden">
     <div class="card">

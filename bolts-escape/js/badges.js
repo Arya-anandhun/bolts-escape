@@ -22,6 +22,8 @@ export const BADGES = [
   { id: 'pet', icon: '🐾', name: 'Best Friend', desc: 'Get a pet from the shop.' },
   { id: 'fashion', icon: '🎩', name: 'Fashion Bot', desc: 'Own 5 hats.' },
   { id: 'photo', icon: '📸', name: 'Photographer', desc: 'Take a picture in Photo mode.' },
+  { id: 'racer', icon: '⏱', name: 'Racer', desc: 'Win any medal in Time Trial.' },
+  { id: 'goldRacer', icon: '🥇', name: 'Gold Racer', desc: 'Win a gold medal in Time Trial.' },
   { id: 'oops', icon: '😵', name: 'Oops!', desc: 'Fall off for the first time. It happens to everyone!' },
 ];
 const REWARD = 10;

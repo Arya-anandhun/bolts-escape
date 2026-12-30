@@ -18,6 +18,7 @@ import { createTravel } from './travel.js';
 import { createReactions } from './reactions.js';
 import { createLightPool } from './lightpool.js';
 import { fixFlicker } from './antiflicker.js';
+import * as trials from './trial.js';
 
 window.__boltStarted = true;
 
@@ -168,6 +169,8 @@ let introTimeout = null;
 let t = 0;
 let camShake = 0;
 let camDip = 0;   // the camera dips a little when Bolt lands hard
+let trial = null;      // during a Time Trial: { level, rec (this run), ghost (your best run) }
+let countdown = 0;     // Time Trial: seconds left of the 3-2-1-GO before the race starts
 
 // Admin cheats (from the secret panel)
 const cheats = { god: false, fly: false };
@@ -362,10 +365,12 @@ function startGame() {
   ui.complete.classList.add('hidden');
   $('pause').classList.add('hidden');
   ui.records.classList.add('hidden');
+  $('trialPick').classList.add('hidden');
   badges.close();
   input.consumeJump();
   input.consumeDash();
   input.consumeAction();
+  if (trial) { beginTrialRun(); return; }
   showLevelName();
   clearTimeout(introTimeout);
   if (world.introToast) {
@@ -374,6 +379,7 @@ function startGame() {
 }
 
 function showTitle() {
+  endTrial();
   updateBadgesButton();
   state = 'title';
   updateShopButton();
@@ -527,6 +533,166 @@ function formatTime(s) {
   return `${m}:${String(sec).padStart(2, '0')}`;
 }
 
+// ---------- Time Trial ----------
+// Race only: no gears, memories or people to meet. Just Bolt, the clock and a ghost of your best run.
+function openTrialPick() {
+  const body = $('trialBody');
+  body.innerHTML = '';
+  let count = 0;
+  LEVELS.forEach((lv, i) => {
+    if (!save.records[i]) return;   // finish a level in the story first
+    count++;
+    const b = trials.best(i);
+    const m = b ? trials.medalFor(b.time, lv.par) : null;
+    const tr = document.createElement('tr');
+    const cell = (text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); return td; };
+    cell(lv.label);
+    cell(b ? formatTrial(b.time) : '—', b ? '' : 'none');
+    cell(m ? `${m.icon} ${m.name}` : '—', m ? '' : 'none');
+    cell(trials.medalTimes(lv.par).map((x) => formatTime(x.time)).join(' / '), 'goals');
+    const go = document.createElement('button');
+    go.className = 'go';
+    go.textContent = 'Race!';
+    go.addEventListener('click', () => startTrial(i));
+    tr.appendChild(document.createElement('td')).appendChild(go);
+    body.appendChild(tr);
+  });
+  $('trialNone').textContent = count ? '' : 'Finish the Training Ground first, then you can race it here!';
+  $('trialPick').classList.remove('hidden');
+}
+$('trialBtn').addEventListener('click', () => openTrialPick());
+$('trialClose').addEventListener('click', () => $('trialPick').classList.add('hidden'));
+
+function startTrial(i) {
+  sfx.init();
+  if (trial?.ghostObj) scene.remove(trial.ghostObj.group);
+  ui.complete.classList.add('hidden');
+  if (i !== levelIndex) loadLevel(i);
+  resetLevel();
+  trial = { level: i, rec: new trials.Recorder(), best: trials.best(i) };
+  // nothing to collect in a race
+  for (const g of world.gears) { g.taken = true; g.pop = 0; g.mesh.visible = false; }
+  for (const c of world.chips) { c.taken = true; c.pop = 0; c.mesh.visible = false; }
+  for (const n of world.npcs ?? []) n.talked = true;
+  ui.gearCount.parentElement.classList.add('hidden');
+  ui.chipPill.classList.add('hidden');
+  ui.timer.classList.add('hidden');
+  // the ghost: a see-through Bolt running your best run (made fresh so it wears your hat)
+  if (trial.best?.ghost?.length) {
+    trial.ghostObj = new trials.Ghost(bolt, scene);
+    trial.ghostObj.start(trial.best.ghost);
+    trial.ghost = trial.ghostObj;
+  }
+  startGame();
+}
+
+function beginTrialRun() {
+  countdown = 3.999;
+  lastCount = 0;
+  $('trialClock').classList.remove('hidden');
+  updateTrialClock();
+  ui.levelName.querySelector('h2').textContent = '⏱ ' + LEVELS[trial.level].label;
+  const b = trial.best;
+  const m = b ? trials.medalFor(b.time, LEVELS[trial.level].par) : null;
+  ui.levelName.querySelector('p').textContent = b ? `Your best: ${formatTrial(b.time)}${m ? '  ' + m.icon : ''}  ·  Beat the ghost!` : 'Reach the exit as fast as you can!';
+  ui.levelName.classList.add('show');
+  setTimeout(() => ui.levelName.classList.remove('show'), 3200);
+}
+
+let lastCount = 0;
+function updateCountdown(dt) {
+  countdown -= dt;
+  input.consumeJump(); input.consumeDash(); input.consumeAction();   // no moving before GO
+  player.vel.set(0, 0, 0);
+  const el = $('countdown');
+  const n = Math.ceil(countdown - 1);   // 3, 2, 1, then 0 = GO
+  if (n !== lastCount) {
+    lastCount = n;
+    el.textContent = n > 0 ? n : 'GO!';
+    el.classList.remove('hidden', 'pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+    sfx.play(n > 0 ? 'checkpoint' : 'upgrade');
+  }
+  if (countdown <= 1) {      // GO! The race is on (GO! stays on screen for a moment)
+    countdown = 0;
+    setTimeout(() => $('countdown').classList.add('hidden'), 700);
+  }
+  trial.ghost?.update(0);
+}
+
+function updateTrialClock() {
+  const b = trial.best;
+  let html = formatTrial(elapsed);
+  if (b) {
+    html += `<small>Best ${formatTrial(b.time)}</small>`;
+  }
+  $('trialClock').innerHTML = html;
+}
+
+function formatTrial(s) {
+  const m = Math.floor(s / 60);
+  const sec = s - m * 60;
+  return `${m}:${sec.toFixed(2).padStart(5, '0')}`;
+}
+
+function finishTrial() {
+  state = 'complete';
+  bolt.happy = true;
+  bolt.setMood('love', 4);
+  player.vel.set(0, 0, 0);
+  sfx.play('win');
+  ui.hint.classList.remove('show');
+  const lv = LEVELS[trial.level];
+  const time = elapsed;
+  const old = trial.best;
+  const medal = trials.medalFor(time, lv.par);
+  let note = '';
+  if (usedCheats) note = '🛠 Cheats on, not recorded';
+  else if (!old || time < old.time) {
+    trials.saveBest(trial.level, time, trial.rec.samples);
+    note = old ? `🏆 New best! ${(old.time - time).toFixed(2)}s faster than before` : '🏆 Your first race on this level!';
+  } else note = `Your best is still ${formatTrial(old.time)} (${(time - old.time).toFixed(2)}s slower)`;
+  if (!usedCheats && medal) {
+    badges.unlock('racer');
+    if (medal.id === 'gold') badges.unlock('goldRacer');
+  }
+  ui.completeTitle.textContent = '⏱ ' + formatTrial(time);
+  const goals = trials.medalTimes(lv.par).map((x) => `${x.icon} ${formatTime(x.time)}`).join('   ');
+  ui.completeStats.innerHTML = '';
+  const big = document.createElement('div');
+  big.className = 'trialMedal';
+  big.textContent = medal ? `${medal.icon} ${medal.name} medal!` : 'No medal yet. Keep trying!';
+  ui.completeStats.appendChild(big);
+  const g = document.createElement('div');
+  g.textContent = goals;
+  ui.completeStats.appendChild(g);
+  const n = document.createElement('div');
+  n.className = note.startsWith('🏆') ? 'newBest' : '';
+  n.textContent = note;
+  ui.completeStats.appendChild(n);
+  ui.completeText.textContent = lv.label + ' · Time Trial';
+  ui.nextBtn.classList.add('hidden');
+  $('againBtn').textContent = '↺ Race again';
+  $('trialClock').classList.add('hidden');
+  ui.complete.classList.remove('hidden');
+}
+
+// Leaves Time Trial mode (back to the normal story game)
+function endTrial() {
+  countdown = 0;
+  $('countdown').classList.add('hidden');
+  $('trialClock').classList.add('hidden');
+  $('againBtn').textContent = 'Play again';
+  if (!trial) return;
+  if (trial.ghostObj) scene.remove(trial.ghostObj.group);
+  trial = null;
+  ui.gearCount.parentElement.classList.remove('hidden');
+  ui.chipPill.classList.toggle('hidden', world.chips.length === 0);
+  ui.timer.classList.remove('hidden');
+  resetLevel();
+}
+
 // ---------- Memory chips ----------
 function showMemory() {
   const m = world.memories[chipsGot - 1];
@@ -572,7 +738,7 @@ function closeMemory() {
 }
 
 $('startBtn').addEventListener('click', () => startGame());
-$('againBtn').addEventListener('click', () => { resetLevel(); startGame(); });
+$('againBtn').addEventListener('click', () => { if (trial) { startTrial(trial.level); return; } resetLevel(); startGame(); });
 $('nextBtn').addEventListener('click', () => { loadLevel(levelIndex + 1); startGame(); });
 $('menuBtn').addEventListener('click', () => { resetLevel(); showTitle(); });
 $('memoryBtn').addEventListener('click', () => closeMemory());
@@ -606,7 +772,7 @@ function resumeGame() {
 }
 $('pauseBtn').addEventListener('click', (e) => { e.currentTarget.blur(); pauseGame(); });
 $('resumeBtn').addEventListener('click', () => resumeGame());
-$('restartBtn').addEventListener('click', () => { $('pause').classList.add('hidden'); resetLevel(); startGame(); });
+$('restartBtn').addEventListener('click', () => { $('pause').classList.add('hidden'); if (trial) { startTrial(trial.level); return; } resetLevel(); startGame(); });
 $('pauseMenuBtn').addEventListener('click', () => { $('pause').classList.add('hidden'); resetLevel(); showTitle(); });
 // Switching to another app or tab pauses the game automatically
 // (window.noAutoPause is only for testing)
@@ -702,6 +868,7 @@ $('resetSaveBtn').addEventListener('click', () => {
   if (!confirm('Reset your save? This locks all levels again and deletes your records, gears and everything from the shop. It can\'t be undone.')) return;
   save.unlocked = 0;
   save.records = {};
+  trials.clearAll();
   save.wallet = 0; save.owned = {}; save.equip = null; save.upgrades = {};
   save.badges = {}; save.stats = {}; save.gearsBanked = {};
   showBankedGears();
@@ -1100,17 +1267,24 @@ function updatePlaying(dt) {
     }
   }
 
+  // Time Trial: remember this run for the ghost, move the ghost, and update the race clock
+  if (trial) {
+    trial.rec.add(dt, player.pos, player.facing);
+    trial.ghost?.update(elapsed);
+    updateTrialClock();
+  }
+
   // Gears
   playerCenter.set(player.pos.x, player.pos.y + 0.55, player.pos.z);
-  for (const g of world.gears) {
+  if (!trial) for (const g of world.gears) {
     if (!g.taken && g.mesh.position.distanceTo(playerCenter) < 1.0) collectGear(g);
   }
   // your pet fetches gears too
-  const fetched = pet.update(dt, t, player, world.gears, true);
+  const fetched = pet.update(dt, t, player, trial ? null : world.gears, true);
   if (fetched && !fetched.taken) collectGear(fetched);
 
   // Memory chips
-  for (const c of world.chips) {
+  if (!trial) for (const c of world.chips) {
     if (!c.taken && c.pos.distanceTo(playerCenter) < 1.2) {
       c.taken = true;
       c.pop = 0.4;
@@ -1134,7 +1308,7 @@ function updatePlaying(dt) {
   }
 
   // People to meet: walk up to them and they talk to you (once)
-  for (const n of world.npcs ?? []) {
+  if (!trial) for (const n of world.npcs ?? []) {
     if (!n.talked && Math.hypot(player.pos.x - n.pos.x, player.pos.z - n.pos.z) < 2.8 && Math.abs(player.pos.y - n.pos.y) < 1.5) {
       n.talked = true;
       sfx.play('talk');
@@ -1160,7 +1334,7 @@ function updatePlaying(dt) {
   }
 
   // Tutorial hints
-  for (let i = hintIndex + 1; i < world.hints.length; i++) {
+  if (!trial) for (let i = hintIndex + 1; i < world.hints.length; i++) {
     if (player.pos.z < world.hints[i].z) {
       hintIndex = i;
       const h = world.hints[i];
@@ -1173,7 +1347,7 @@ function updatePlaying(dt) {
   const goal = world.goal.pos;
   if (Math.hypot(player.pos.x - goal.x, player.pos.z - goal.z) < 1.3 && Math.abs(player.pos.y - goal.y) < 1.5) {
     bolt.group.visible = true;
-    startTravel();
+    if (trial) finishTrial(); else startTravel();
   }
 
   ui.timer.textContent = formatTime(elapsed);
@@ -1522,9 +1696,10 @@ function frame() {
   if (!frozen) world.update(dt, t, player);
   updateRotateTip();
 
-  if (state === 'playing') updatePlaying(dt);
+  if (state === 'playing' && countdown > 0) updateCountdown(dt);
+  else if (state === 'playing') updatePlaying(dt);
   else if (state === 'travel') travel.update(dt);
-  else if (state === 'title') { if (input.consumeJump()) startGame(); }
+  else if (state === 'title') { if (input.consumeJump() && $('trialPick').classList.contains('hidden')) startGame(); }
   else if (state === 'memory') {
     memoryTimer += dt;
     if (input.consumeJump() && memoryTimer > 0.6) closeMemory();
@@ -1569,4 +1744,6 @@ window.game = { reactions,
   get hearts() { return hearts; },
   cheats, save, finishLevel, startTravel, travel, openAdmin, setCamMode, learnMove, input, setQuality, gfx, scene, renderer, fx, sfx, bolt, camera,
   get camYaw() { return camYaw; },
+  get countdown() { return countdown; },
+  get trial() { return trial; },
 };

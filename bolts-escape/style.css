@@ -217,7 +217,7 @@ button.small.current { background: #ffd34d; }
 
 /* ---------- Records + Admin panel ---------- */
 #cheatBadge { color: #ffb15a; }
-#records .card, #admin .card {
+#records .card, #admin .card, #trialPick .card {
   max-width: 640px;
   width: 100%;
   max-height: 92vh;
@@ -447,3 +447,26 @@ body.photoOn #hud, body.photoOn #toast, body.photoOn #hint, body.photoOn #fps, b
 #photoFlash.go { animation: photoFlash .45s ease-out; }
 @keyframes photoFlash { from { opacity: .9; } to { opacity: 0; } }
 @media (max-width: 700px) { #photoBar .photoTop { font-size: 11px; white-space: normal; width: 92%; } }
+
+/* ---------- Time Trial ---------- */
+#trialBtn { margin-top: 10px; background: linear-gradient(#ffd34d, #ff9d1f); color: #3a2400; }
+#trialPick table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 18px; }
+#trialPick th { font-size: 14px; opacity: .8; padding: 6px 8px; }
+#trialPick td { padding: 8px; border-top: 1px solid rgba(255, 255, 255, .15); font-weight: 800; }
+#trialPick td:first-child, #trialPick th:first-child { text-align: left; }
+#trialPick td.goals { font-size: 14px; opacity: .8; font-weight: 600; }
+#trialPick td.none { opacity: .45; }
+#trialPick button.go { padding: 6px 14px; font-size: 15px; }
+#countdown {
+  position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 30; pointer-events: none;
+  font-size: 140px; font-weight: 900; color: #ffd34d; text-shadow: 0 6px 0 #a85a00, 0 10px 30px rgba(0, 0, 0, .6);
+}
+#countdown.pop { animation: countPop .9s ease-out; }
+@keyframes countPop { from { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } 20% { opacity: 1; } to { transform: translate(-50%, -50%) scale(1); opacity: .9; } }
+#trialClock {
+  position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 12; pointer-events: none;
+  background: rgba(0, 0, 0, .45); border-radius: 14px; padding: 6px 16px; text-align: center;
+  font-size: 30px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums;
+}
+#trialClock small { display: block; font-size: 14px; font-weight: 700; opacity: .85; }
+.trialMedal { font-size: 46px; margin: 8px 0; }
